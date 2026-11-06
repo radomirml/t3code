@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import type { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
 import * as NetService from "@t3tools/shared/Net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -17,14 +18,17 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 
+import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import { runCliWith } from "../binCli.ts";
 import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
@@ -38,6 +42,8 @@ import {
   persistServerRuntimeState,
   type PersistedServerRuntimeState,
 } from "../serverRuntimeState.ts";
+import * as ServerConfig from "../config.ts";
+import { resolveCliAuthConfig } from "./config.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import { ServePortOccupiedError } from "./pair.ts";
 
@@ -720,6 +726,51 @@ describe("auth scope options", () => {
         assert.lengthOf(listed, 1);
         assert.deepEqual(listed[0]?.scopes, issued.scopes);
       }),
+  );
+});
+
+describe("auth mcp-token", () => {
+  it.effect.each([
+    { flags: [], access: "approval-required", label: "t3 auth mcp-token" },
+    {
+      flags: ["--access", "auto", "--label", "task monitor"],
+      access: "auto",
+      label: "task monitor",
+    },
+  ] as const)("issues a token /mcp accepts at $access", ({ flags, access, label }) =>
+    Effect.gen(function* () {
+      const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-cli-mcp-token-test-"));
+      const issued = JSON.parse(
+        yield* captureStdout(
+          runCli(["auth", "mcp-token", "--base-dir", baseDir, "--json", ...flags]),
+        ),
+      ) as {
+        readonly sessionId: AuthSessionId;
+        readonly token: string;
+        readonly expiresAt: string;
+      };
+
+      const config = yield* resolveCliAuthConfig({ baseDir: Option.some(baseDir) }, Option.none(), {
+        quietLogs: true,
+      });
+      const session = yield* EnvironmentAuth.EnvironmentAuth.pipe(
+        Effect.flatMap((auth) =>
+          auth.authenticateMcpClient(
+            HttpServerRequest.fromWeb(
+              new Request("http://127.0.0.1:3773/mcp", {
+                headers: { authorization: `Bearer ${issued.token}` },
+              }),
+            ),
+          ),
+        ),
+        Effect.provide(
+          EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config))),
+        ),
+      );
+
+      assert.deepEqual(session, { sessionId: issued.sessionId, label, access, peerLink: false });
+      assert.isFalse(Number.isNaN(Date.parse(issued.expiresAt)));
+    }).pipe(Effect.provide(layerCliRuntime)),
   );
 });
 
