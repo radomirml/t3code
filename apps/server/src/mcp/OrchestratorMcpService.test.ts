@@ -4678,6 +4678,8 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService thread list", (it) => {
       ...shell("thread:a-awaiting-command", "project:a", false),
       activityRunStatus: null,
       pendingBackgroundTasks: [{ taskId: "sleep-600", kind: "command", awaited: true }],
+      branch: "feature/a",
+      worktreePath: "/repo/.t3/worktrees/feature-a",
     },
     {
       ...shell("thread:c-settled", "project:c", false),
@@ -5001,6 +5003,22 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService thread list", (it) => {
         assert.isAtMost(Buffer.byteLength(JSON.stringify(page), "utf8"), 30_000);
       }).pipe(Effect.provide(long));
     },
+  );
+
+  it.effect("says which branch and worktree each thread works in", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const listed = yield* mcp.listThreads(client, { allProjects: true });
+      const where = (threadId: string) => {
+        const item = listed.threads.find((thread) => thread.threadId === threadId);
+        return [item?.branch, item?.worktreePath];
+      };
+      assert.deepStrictEqual(where("thread:a-awaiting-command"), [
+        "feature/a",
+        "/repo/.t3/worktrees/feature-a",
+      ]);
+      assert.deepStrictEqual(where("thread:a-awake"), [null, null]);
+    }).pipe(Effect.provide(service)),
   );
 });
 
