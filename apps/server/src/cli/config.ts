@@ -31,6 +31,13 @@ import { isServerOwnershipHeld } from "../serverOwnership.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import { baseDirFlag, devUrlFlag } from "./serverFlags.ts";
 export { baseDirFlag, sharedServerCommandFlags } from "./serverFlags.ts";
+export const HttpUrlFromString = Schema.URLFromString.pipe(
+  Schema.check(
+    Schema.makeFilter((url) => url.protocol === "http:" || url.protocol === "https:", {
+      expected: "an http:// or https:// URL",
+    }),
+  ),
+);
 
 export const traceFileConfig = Config.String("T3CODE_TRACE_FILE").pipe(
   Config.option,
