@@ -53,3 +53,4 @@ t3 thread list
 
 - Pass `--worktree <base-branch>`, `--title` / `--generate-title`, `--provider <id> --model <slug>`, `--option id=value` (e.g. `reasoningEffort=high` for Codex, `effort=high` for Claude), or `-` to read the prompt from stdin.
 - `--wait` prints the reply and exits `1` on failure/stop or `2` when waiting for user input. Add `--json` for structured output including the thread ID.
+- A script with its own MCP client can skip the sign-in page: `t3 auth mcp-token --access full-access --label "my script" --token-only` prints a token to send as `Authorization: Bearer <token>` to the MCP URL. `--access` takes `read-only`, `approval-required` (Supervised, the default), `auto-accept-edits`, `auto` or `full-access`. It lasts 30 days and is listed and revoked in **Settings → Sharing & access** or with `t3 auth session revoke <id>`.
