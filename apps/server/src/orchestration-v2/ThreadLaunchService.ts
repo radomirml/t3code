@@ -304,11 +304,13 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  // A project-folder launch that names no branch records the folder's checkout, as the composer does.
+  // A launch into an existing folder that names no branch records its checkout, as the composer does.
   const launchBranch = (strategy: ThreadLaunchWorkspaceStrategy, workspaceRoot: string) =>
-    strategy.type === "root" && strategy.branch === undefined
-      ? git.currentBranch(workspaceRoot).pipe(Effect.orElseSucceed(() => null))
-      : Effect.succeed(strategy.branch ?? null);
+    strategy.type === "worktree" || strategy.branch !== undefined
+      ? Effect.succeed(strategy.branch ?? null)
+      : git
+          .currentBranch(strategy.type === "root" ? workspaceRoot : strategy.worktreePath)
+          .pipe(Effect.orElseSucceed(() => null));
   const preparationScope = yield* Scope.make("sequential");
   const scheduledLaunches = yield* Ref.make<ReadonlySet<CommandId>>(new Set());
   yield* Effect.addFinalizer(() => Scope.close(preparationScope, Exit.void));
