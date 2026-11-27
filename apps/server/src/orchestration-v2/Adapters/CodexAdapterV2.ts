@@ -1716,6 +1716,8 @@ export interface CodexAppServerClientFactoryShape {
     readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
     readonly settings: CodexSettings;
     readonly environment: NodeJS.ProcessEnv;
+    /** The app-server's working directory; omitted, it inherits the server's. */
+    readonly cwd?: string;
   }) => Effect.Effect<
     CodexClient.CodexAppServerClient["Service"],
     ProviderAdapter.ProviderAdapterOpenSessionError,
@@ -2121,6 +2123,7 @@ export const layerAppServerClientFactory: Layer.Layer<
         const { command, unit } = yield* makeCodexAppServerSpawnCommand({
           command: binaryPath,
           args,
+          cwd: input.cwd,
           env: environment,
           threadId: input.threadId,
         }).pipe(Effect.provideService(AgentScope, agentScope));
@@ -2278,6 +2281,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     instanceId: adapterOptions.instanceId,
     driver: CODEX_PROVIDER,
     checksVersionAtHandshake: adapterOptions.compatibility !== undefined,
+    ...(adapterOptions.settings.appServerPerCwd ? { sharedSessionPerCwd: true } : {}),
     getCapabilities: Effect.fn("CodexAdapterV2.getCapabilities")(function () {
       return Effect.succeed(CodexProviderCapabilitiesV2);
     }),
@@ -2307,6 +2311,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           runtimePolicy: input.runtimePolicy,
           settings: resolvedRuntime?.config ?? adapterOptions.settings,
           environment: resolvedRuntime?.environment ?? adapterOptions.environment,
+          // Sessions are split by cwd, so a launcher can sandbox the app-server by its cwd.
+          ...(adapterOptions.settings.appServerPerCwd && input.runtimePolicy.cwd !== null
+            ? { cwd: input.runtimePolicy.cwd }
+            : {}),
         });
         const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
         const additionalContextByThread = yield* Ref.make(

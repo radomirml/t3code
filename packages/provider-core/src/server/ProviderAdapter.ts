@@ -921,6 +921,11 @@ export class ProviderAdapterV2 extends Context.Service<
      * disable, removal). Sessions it opened are dead from then on and must not be reused.
      */
     readonly retired?: Effect.Effect<void>;
+    /**
+     * A shared session serves only threads with the same cwd, and starts in it. Threads move
+     * to their cwd's session when their workspace changes.
+     */
+    readonly sharedSessionPerCwd?: boolean;
     readonly getCapabilities: () => Effect.Effect<
       OrchestrationV2ProviderCapabilities,
       ProviderAdapterV2Error
