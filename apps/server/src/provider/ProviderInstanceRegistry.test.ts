@@ -103,6 +103,7 @@ const makeCodexConfig = (overrides: Partial<CodexSettings>): CodexSettings => ({
   homePath: "",
   shadowHomePath: "",
   launchArgs: "",
+  appServerPerCwd: false,
   customModels: [],
   ...overrides,
 });
@@ -462,9 +463,12 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       expect(retiredFiber.pollUnsafe()).toBeUndefined();
 
       yield* mutator.reconcile({
-        [instanceId]: { ...entry, config: makeCodexConfig({ customModels: ["next"] }) },
+        [instanceId]: { ...entry, config: makeCodexConfig({ appServerPerCwd: true }) },
       });
       yield* Fiber.join(retiredFiber);
+      // Without the flag, threads from different folders share one sandboxed app-server.
+      const next = (yield* registry.getInstance(instanceId))!.orchestrationAdapter;
+      expect(next.sharedSessionPerCwd).toBe(true);
     }).pipe(Effect.provide(layerTest)),
   );
 

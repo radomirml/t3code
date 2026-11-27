@@ -2220,6 +2220,7 @@ export const openCodexAppServerClient: (
   const { command, unit } = yield* makeCodexAppServerSpawnCommand({
     command: binaryPath,
     args,
+    cwd: input.cwd,
     env: environment,
     threadId: input.threadId,
   }).pipe(Effect.provideService(AgentScope, agentScope));
@@ -2398,6 +2399,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
     driver: CODEX_PROVIDER,
     checksVersionAtHandshake: adapterOptions.compatibility !== undefined,
     requiresInstallationWhileRunning: true,
+    ...(adapterOptions.settings.appServerPerCwd ? { sharedSessionPerCwd: true } : {}),
     viewedIdlePolicy: adapterOptions.viewedIdlePolicy ?? codexViewedIdlePolicy,
     getCapabilities: Effect.fn("CodexAdapter.getCapabilities")(function () {
       return Effect.succeed(CodexProviderCapabilities);
@@ -2444,6 +2446,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           runtimePolicy: input.runtimePolicy,
           settings: resolvedRuntime?.config ?? adapterOptions.settings,
           environment: resolvedRuntime?.environment ?? adapterOptions.environment,
+          // Sessions are split by cwd, so a launcher can sandbox the app-server by its cwd.
+          ...(adapterOptions.settings.appServerPerCwd && input.runtimePolicy.cwd !== null
+            ? { cwd: input.runtimePolicy.cwd }
+            : {}),
         });
         const backgroundCompactionEnabled = input.backgroundCompaction ?? Effect.succeed(false);
         const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
