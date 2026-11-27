@@ -350,6 +350,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     driver: DRIVER,
     checksVersionAtHandshake: false,
     requiresInstallationWhileRunning: true,
+    sharedSessionPerCwd: config.appServerPerCwd,
     viewedIdlePolicy: codexViewedIdlePolicy,
     getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
     planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
