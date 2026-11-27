@@ -138,6 +138,8 @@ export interface CodexAppServerClientOpenInput {
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   readonly settings: CodexSettings;
   readonly environment: NodeJS.ProcessEnv;
+  /** The app-server's working directory; omitted, it inherits the server's. */
+  readonly cwd?: string;
 }
 
 export interface CodexAppServerClientFactoryShape {

@@ -298,6 +298,7 @@ export const CodexDriver: ProviderDriver<
       driver: DRIVER_KIND,
       checksVersionAtHandshake: true,
       requiresInstallationWhileRunning: true,
+      sharedSessionPerCwd: config.appServerPerCwd,
       viewedIdlePolicy: () => codexViewedIdlePolicy(Deferred.await(login.changed)),
       getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
       planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),

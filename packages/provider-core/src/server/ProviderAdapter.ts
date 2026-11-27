@@ -1096,6 +1096,11 @@ export class ProviderAdapter extends Context.Service<
     readonly preload?: Effect.Effect<void>;
     /** Captured before opening each shared runtime. */
     readonly viewedIdlePolicy?: () => ViewedIdlePolicy;
+    /**
+     * A shared session serves only threads with the same cwd, and starts in it. Threads move
+     * to their cwd's session when their workspace changes.
+     */
+    readonly sharedSessionPerCwd?: boolean;
     readonly getCapabilities: () => Effect.Effect<
       OrchestrationV2ProviderCapabilities,
       ProviderAdapterError

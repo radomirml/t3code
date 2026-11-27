@@ -7321,3 +7321,59 @@ describe("CodexAdapter file-change approval paths", () => {
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 });
+
+describe("CodexAdapter app-server process", () => {
+  it.effect("starts the app-server in the thread's cwd only when sessions are split by cwd", () => {
+    const openWith = (appServerPerCwd: boolean) =>
+      Effect.gen(function* () {
+        let cwd: string | undefined;
+        const serverConfig = yield* ProviderReplayHarness.makeReplayServerConfig(
+          "app-server-cwd",
+        ).pipe(Effect.orDie);
+        const adapter = yield* CodexAdapter.makeCodexAdapter({
+          instanceId: CODEX_DEFAULT_INSTANCE_ID,
+          settings: { ...DEFAULT_CODEX_SETTINGS, appServerPerCwd },
+          environment: {},
+          clientFactory: {
+            open: (input) => {
+              cwd = input.cwd;
+              return Effect.fail(
+                new ProviderAdapter.ProviderAdapterOpenSessionError({
+                  driver: CODEX_DRIVER_KIND,
+                  providerSessionId: input.providerSessionId,
+                  cause: "The test only inspects the spawn input.",
+                }),
+              );
+            },
+          },
+          digest: yield* Digest.Digest,
+          fileSystem: yield* FileSystem.FileSystem,
+          idAllocator: yield* IdAllocator.IdAllocatorV2,
+          serverConfig,
+          sampleUsage: yield* CodexSampleUsage.CodexSampleUsage.pipe(
+            Effect.provide(CodexSampleUsage.layer),
+            Effect.provideService(ServerConfig, serverConfig),
+          ),
+        });
+        yield* adapter
+          .openSession({
+            threadId: ThreadId.make("thread-app-server-cwd"),
+            providerSessionId: ProviderSessionId.make("session-app-server-cwd"),
+            modelSelection: CODEX_TEST_MODEL_SELECTION,
+            runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+          })
+          .pipe(Effect.scoped, Effect.flip);
+        return { cwd, sharedSessionPerCwd: adapter.sharedSessionPerCwd };
+      });
+    return Effect.gen(function* () {
+      assert.deepStrictEqual(yield* openWith(true), {
+        cwd: CODEX_TEST_RUNTIME_POLICY.cwd!,
+        sharedSessionPerCwd: true,
+      });
+      assert.deepStrictEqual(yield* openWith(false), {
+        cwd: undefined,
+        sharedSessionPerCwd: undefined,
+      });
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest));
+  });
+});
