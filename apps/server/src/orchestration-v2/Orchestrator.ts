@@ -1790,6 +1790,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
     );
 
+  // A per-cwd adapter's session follows the thread's current cwd, not the id the thread stored.
+  const cwdProviderSessionId = Effect.fn("Orchestrator.cwdProviderSessionId")(function* (input: {
+    readonly adapter: ProviderAdapter.ProviderAdapterV2["Service"];
+    readonly thread: OrchestrationV2AppThread;
+    readonly modelSelection: ModelSelection;
+  }) {
+    if (input.adapter.sharedSessionPerCwd !== true) return undefined;
+    const { cwd } = yield* runtimePolicy.resolve({
+      thread: input.thread,
+      modelSelection: input.modelSelection,
+    });
+    return cwd === null
+      ? undefined
+      : idAllocator.derive.providerSession({
+          providerInstanceId: input.modelSelection.instanceId,
+          cwd,
+        });
+  });
+
   const makeEvent =
     /* This helper runs for individual orchestration events; the enclosing operation owns the span. */
     Effect.fnUntraced(function* <Event extends OrchestrationV2DomainEvent>(
@@ -3081,6 +3100,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           })
           .pipe(mapQueuedStartError));
       const providerSessionId =
+        (yield* cwdProviderSessionId({
+          adapter: targetAdapter,
+          thread: projection.thread,
+          modelSelection: queuedRun.modelSelection,
+        }).pipe(mapDispatchError({ commandId, type: "message.dispatch" }))) ??
         (!canResumeAcrossInstances &&
         queuedProviderThread.providerSessionId !== null &&
         !switchPlan?.releaseProviderSessionIds.includes(queuedProviderThread.providerSessionId)
@@ -6877,6 +6901,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         input.modelSelection.instanceId,
       ).find((candidate) => candidate.id !== providerThread.id);
       const targetProviderSessionId =
+        (yield* mapDispatchError(input.command)(
+          cwdProviderSessionId({
+            adapter: targetAdapter,
+            thread: input.projection.thread,
+            modelSelection: input.modelSelection,
+          }),
+        )) ??
         existingTargetProviderThread?.providerSessionId ??
         (yield* mapDispatchError(input.command)(
           providerSessionIdFor({
@@ -8639,6 +8670,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
       );
       const providerSessionId =
+        (yield* mapDispatchError(command)(
+          cwdProviderSessionId({ adapter, thread: projection.thread, modelSelection }),
+        )) ??
         reusableProviderThread?.providerSessionId ??
         (yield* mapDispatchError(command)(
           providerSessionIdFor({
@@ -9087,6 +9121,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? rootProviderThreadsForProvider(projection, modelSelection.instanceId)[0]
         : activeProviderThread;
     const providerSessionId =
+      (yield* mapDispatchError(command)(
+        cwdProviderSessionId({ adapter, thread: projection.thread, modelSelection }),
+      )) ??
       (canResumeAcrossInstances ? undefined : targetProviderThread?.providerSessionId) ??
       (yield* mapDispatchError(command)(
         providerSessionIdFor({

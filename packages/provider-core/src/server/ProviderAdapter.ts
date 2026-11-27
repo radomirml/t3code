@@ -902,6 +902,11 @@ export class ProviderAdapterV2 extends Context.Service<
      * skips its own check, which only knows the version from the last status probe.
      */
     readonly checksVersionAtHandshake?: boolean;
+    /**
+     * A shared session serves only threads with the same cwd, and starts in it. Threads move
+     * to their cwd's session when their workspace changes.
+     */
+    readonly sharedSessionPerCwd?: boolean;
     readonly getCapabilities: () => Effect.Effect<
       OrchestrationV2ProviderCapabilities,
       ProviderAdapterV2Error
